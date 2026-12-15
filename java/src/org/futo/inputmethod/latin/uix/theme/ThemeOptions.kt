@@ -27,6 +27,11 @@ import org.futo.inputmethod.latin.uix.theme.presets.Sunflower
 import org.futo.inputmethod.latin.uix.theme.presets.VoiceInputTheme
 import org.futo.inputmethod.latin.uix.theme.presets.DevTheme
 import org.futo.inputmethod.latin.uix.theme.presets.HighContrastYellow
+import org.futo.inputmethod.latin.uix.theme.presets.OneUiAmoled
+import org.futo.inputmethod.latin.uix.theme.presets.OneUiDark
+import org.futo.inputmethod.latin.uix.theme.presets.OneUiDynamic
+import org.futo.inputmethod.latin.uix.theme.presets.OneUiLight
+import org.futo.inputmethod.latin.uix.theme.presets.OneUiSystem
 
 data class ThemeOption(
     val dynamic: Boolean,
@@ -37,6 +42,12 @@ data class ThemeOption(
 )
 
 val ThemeOptions = mapOf(
+    OneUiSystem.key to OneUiSystem,
+    OneUiLight.key to OneUiLight,
+    OneUiDark.key to OneUiDark,
+    OneUiAmoled.key to OneUiAmoled,
+    OneUiDynamic.key to OneUiDynamic,
+
     DefaultDarkScheme.key to DefaultDarkScheme,
     DefaultLightScheme.key to DefaultLightScheme,
 
@@ -68,15 +79,7 @@ val ThemeOptions = mapOf(
 val ThemeOptionKeys = ThemeOptions.keys
 
 fun defaultThemeOption(context: Context): ThemeOption =
-    if(context.resources.getBoolean(R.bool.use_dev_styling)) {
-        DevTheme
-    } else {
-        if(DynamicSystemTheme.available(context)) {
-            DynamicSystemTheme
-        } else {
-            DefaultDarkScheme
-        }
-    }
+    if (context.resources.getBoolean(R.bool.use_dev_styling)) DevTheme else OneUiSystem
 
 fun getThemeOption(context: Context, key: String): ThemeOption? {
     return ThemeOptions[key] ?: run {

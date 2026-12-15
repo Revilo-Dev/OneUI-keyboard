@@ -163,8 +163,14 @@ class AdvancedThemeMatcher(
         var label: String? = key.labelOverride ?: key.label
         var hintLabel: String? = if(hintIcon == null) key.effectiveHintLabel else null
 
-        val textSize = key.selectTextSize(params).toFloat() * scheme.extended.advancedThemeOptions.textSizeMultiplier
-        val hintSize = key.selectHintTextSize(drawableProvider, params).toFloat() * scheme.extended.advancedThemeOptions.hintSizeMultiplier
+        val textSize = theme.oneUiKeys?.takeIf { key.code > 0 && !label.isNullOrBlank() }?.let {
+            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, it.letterSizeSp.toFloat(), context.resources.displayMetrics)
+                .coerceAtMost(key.height * 0.62f)
+        } ?: (key.selectTextSize(params).toFloat() * theme.textSizeMultiplier)
+        val hintSize = theme.oneUiKeys?.let {
+            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, it.hintSizeSp.toFloat(), context.resources.displayMetrics)
+                .coerceAtMost(key.height * 0.35f)
+        } ?: (key.selectHintTextSize(drawableProvider, params).toFloat() * theme.hintSizeMultiplier)
 
         var textTypeface = drawableProvider.selectKeyTypeface(key.selectTypeface(params))
         var hintTypeface = drawableProvider.selectKeyTypeface(key.selectHintTypeface(drawableProvider, params))

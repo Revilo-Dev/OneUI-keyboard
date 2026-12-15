@@ -324,6 +324,7 @@ fun ThemePicker(onDeleteCustomTheme: (String) -> Unit, onCustomTheme: () -> Unit
     val context = LocalContext.current
 
     val currentTheme = useDataStore(THEME_KEY.key, "").value.trimEnd('_')
+        .ifEmpty { defaultThemeOption(context).key }
 
     val isInspecting = LocalInspectionMode.current
     val availableThemeOptions = remember {
@@ -388,20 +389,19 @@ fun ThemePicker(onDeleteCustomTheme: (String) -> Unit, onCustomTheme: () -> Unit
                 item(span = { GridItemSpan(maxCurrentLineSpan) }) {
                     ScreenTitle(stringResource(R.string.theme_settings_default_themes))
                 }
-                items(assetThemes) { name ->
-                    ZipThemePreview(name, isSelected = currentTheme == name.toSetting(), modifier = Modifier, onLongClick = {}) {
-                        lifecycle.lifecycleScope.launch {
-                            context.setSetting(THEME_KEY, name.toSetting())
-                        }
-                    }
-                }
-
                 items(availableThemeOptions.size) {
                     val themeOption = availableThemeOptions[it].second
 
                     ThemePreview(themeOption, isSelected = themeOption.key == currentTheme) {
                         lifecycle.lifecycleScope.launch {
                             context.setSetting(THEME_KEY, themeOption.key)
+                        }
+                    }
+                }
+                items(assetThemes) { name ->
+                    ZipThemePreview(name, isSelected = currentTheme == name.toSetting(), modifier = Modifier, onLongClick = {}) {
+                        lifecycle.lifecycleScope.launch {
+                            context.setSetting(THEME_KEY, name.toSetting())
                         }
                     }
                 }

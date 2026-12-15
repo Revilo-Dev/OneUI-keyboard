@@ -54,6 +54,7 @@ import org.futo.inputmethod.keyboard.internal.TimerHandler;
 import org.futo.inputmethod.latin.AudioAndHapticFeedbackManager;
 import org.futo.inputmethod.latin.Subtypes;
 import org.futo.inputmethod.latin.uix.DynamicThemeProvider;
+import org.futo.inputmethod.latin.uix.BasicThemeProvider;
 import org.futo.inputmethod.latin.R;
 import org.futo.inputmethod.latin.SuggestedWords;
 import org.futo.inputmethod.latin.common.Constants;
@@ -784,6 +785,19 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         mLanguageOnSpacebarFormatType = languageOnSpacebarFormatType;
         mHasMultipleEnabledIMEsOrSubtypes = hasMultipleEnabledIMEsOrSubtypes;
         final ObjectAnimator animator = mLanguageOnSpacebarFadeoutAnimator;
+        if (mDrawableProvider instanceof BasicThemeProvider
+                && ((BasicThemeProvider) mDrawableProvider).getColorScheme().getExtended()
+                        .getAdvancedThemeOptions().getOneUiKeys() != null) {
+            if (animator != null && animator.isStarted()) {
+                animator.cancel();
+            }
+            if (mLanguageOnSpacebarFormatType == LanguageOnSpacebarUtils.FORMAT_TYPE_NONE) {
+                mLanguageOnSpacebarFormatType = LanguageOnSpacebarUtils.FORMAT_TYPE_LANGUAGE_ONLY;
+            }
+            setLanguageOnSpacebarAnimAlpha(Constants.Color.ALPHA_OPAQUE);
+            invalidateKey(mSpaceKey);
+            return;
+        }
         if (animator == null) {
             mLanguageOnSpacebarFormatType = LanguageOnSpacebarUtils.FORMAT_TYPE_NONE;
         } else {

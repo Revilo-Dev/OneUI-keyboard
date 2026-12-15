@@ -229,7 +229,7 @@ fun getDefaultSettingForKind(kind: KeyboardSizeSettingKind, context: Context): S
     return when(kind) {
         KeyboardSizeSettingKind.Portrait -> SavedKeyboardSizingSettings(
             currentMode = KeyboardMode.Regular,
-            heightMultiplier = 1.0f * oldHeightMultiplier * portraitDeviceSizeHeightMultiplier,
+            heightMultiplier = 0.9f * oldHeightMultiplier * portraitDeviceSizeHeightMultiplier,
             paddingDp = DpRect(2.dp + extraSidePadding, 4.dp, 2.dp + extraSidePadding, 10.dp + oldBottomOffset),
             splitPaddingDp = DpRect(2.dp, 4.dp, 2.dp, 10.dp + oldBottomOffset),
             splitWidthFraction = portraitSplitWidthFraction,

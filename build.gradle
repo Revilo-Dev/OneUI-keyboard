@@ -181,6 +181,14 @@ tasks.register('updateContributors') {
 
 preBuild.dependsOn updateLocales
 
+def licenseAssets = layout.buildDirectory.dir('generated/license-assets')
+def copyLicenseAssets = tasks.register('copyLicenseAssets', Sync) {
+    into licenseAssets.map { it.dir('licenses') }
+    from('LICENSE.md') { rename { 'futo-source-first.txt' } }
+    from('NOTICE') { rename { 'aosp-notice.txt' } }
+}
+preBuild.dependsOn copyLicenseAssets
+
 android {
     namespace 'org.futo.inputmethod.latin'
 
@@ -336,7 +344,7 @@ android {
             ]
             java.srcDirs = ['common/src', 'java/src']
             manifest.srcFile 'java/AndroidManifest.xml'
-            assets.srcDirs = ['java/assets']
+            assets.srcDirs = ['java/assets', licenseAssets]
         }
 
         playstore {
@@ -442,6 +450,7 @@ dependencies {
     //implementation "androidx.work:work-runtime:$work_version"
 
     implementation project(":voiceinput-shared")
+    implementation project(":oneui-toolkit")
 
     implementation "com.charleskorn.kaml:kaml:0.61.0"
 

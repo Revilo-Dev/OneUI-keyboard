@@ -37,8 +37,13 @@ import org.futo.inputmethod.latin.uix.settings.pages.DevPaletteScreen
 import org.futo.inputmethod.latin.uix.settings.pages.DevThemeImportScreen
 import org.futo.inputmethod.latin.uix.settings.pages.DeveloperScreen
 import org.futo.inputmethod.latin.uix.settings.pages.HelpMenu
-import org.futo.inputmethod.latin.uix.settings.pages.HomeScreen
 import org.futo.inputmethod.latin.uix.settings.pages.HomeScreenLite
+import org.futo.inputmethod.latin.uix.settings.pages.OneUiAbout
+import org.futo.inputmethod.latin.uix.settings.pages.OneUiAdvanced
+import org.futo.inputmethod.latin.uix.settings.pages.OneUiAppearance
+import org.futo.inputmethod.latin.uix.settings.pages.OneUiHome
+import org.futo.inputmethod.latin.uix.settings.pages.OneUiLayout
+import org.futo.inputmethod.latin.uix.settings.pages.OneUiTyping
 import org.futo.inputmethod.latin.uix.settings.pages.KASROZMenu
 import org.futo.inputmethod.latin.uix.settings.pages.KeyboardAndTypingScreen
 import org.futo.inputmethod.latin.uix.settings.pages.KeyboardSettingsMenu
@@ -68,6 +73,7 @@ import org.futo.inputmethod.latin.uix.settings.pages.pdict.WordPopupDialogF
 import org.futo.inputmethod.latin.uix.settings.pages.themes.CustomThemeDialog
 import org.futo.inputmethod.latin.uix.settings.pages.themes.CustomThemeScreen
 import org.futo.inputmethod.latin.uix.settings.pages.themes.DeleteCustomThemeDialog
+import org.futo.inputmethod.latin.uix.settings.pages.themes.OneUiThemeEditor
 import org.futo.inputmethod.latin.uix.settings.pages.themes.ThemeScreen
 
 // Utility function for quick error messages
@@ -157,7 +163,12 @@ fun SettingsNavigator(
                 dialog<Route.Error> { ErrorDialog(it.title, it.body, nav) }
                 dialog<Route.Info> { InfoDialog(it.title, it.body, nav) }
             }
-            composable("home") { HomeScreen(navController) }
+            composable("home") { OneUiHome(navController) }
+            composable("appearance") { OneUiAppearance(navController) }
+            composable("oneUiTyping") { OneUiTyping(navController) }
+            composable("oneUiLayout") { OneUiLayout(navController) }
+            composable("oneUiAdvanced") { OneUiAdvanced(navController) }
+            composable("oneUiAbout") { OneUiAbout(navController) }
             composable("search") { SearchScreen(navController) }
             composable("languages") { LanguagesScreen(navController) }
             composable("addLanguage") { SelectLanguageScreen(navController) }
@@ -172,6 +183,7 @@ fun SettingsNavigator(
             composable("keyboardAndTyping") { KeyboardAndTypingScreen(navController) }
             composable("resize") { ResizeScreen(navController) }
             composable("themes") { ThemeScreen(navController) }
+            composable("colorTheme") { OneUiThemeEditor(navController) }
             composable("developer") { DeveloperScreen(navController) }
             composable("devtextedit") { DevEditTextVariationsScreen(navController) }
             composable("devbuggytextedit") { BuggyTextEditVariations(navController) }

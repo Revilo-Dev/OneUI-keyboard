@@ -4,10 +4,12 @@ import android.app.Activity
 import android.content.Context
 import android.content.Context.INPUT_METHOD_SERVICE
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -17,10 +19,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.colorResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -53,7 +57,7 @@ import org.futo.inputmethod.latin.xlm.ModelPaths
 import org.futo.inputmethod.updates.checkForUpdateAndSaveToPreferences
 import org.futo.inputmethod.v2keyboard.LayoutManager
 import java.io.File
-import kotlin.math.sqrt
+import dev.oneuiproject.oneui.design.R as ToolkitR
 
 private fun Context.isInputMethodEnabled(): Boolean {
     val packageName = packageName
@@ -72,11 +76,11 @@ private fun Context.isInputMethodEnabled(): Boolean {
 private fun Context.isDefaultIMECurrent(): Boolean {
     val value = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
 
-    return value.startsWith("$packageName/")
+    return value?.startsWith("$packageName/") == true
 }
 
 private fun Context.isDoublePackage(): Boolean {
-    val value = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+    val value = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) ?: return false
     val standalonePackage = "org.futo.inputmethod.latin"
     val playstorePackage = "org.futo.inputmethod.latin.playstore"
 
@@ -175,18 +179,25 @@ class SettingsActivity : ComponentActivity(), DynamicThemeProviderOwner {
             DataStoreCacheProvider {
                 SharedPrefsCacheProvider {
                     UixThemeAuto {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxSize(),
-                            color = MaterialTheme.colorScheme.background
-                        ) {
-                            Box(Modifier.safeDrawingPadding()) {
-                                SetupOrMain(
-                                    inputMethodEnabled.value,
-                                    inputMethodSelected.value,
-                                    doublePackage.value
-                                ) {
-                                    SettingsNavigator(navController = navController)
+                        val background = colorResource(ToolkitR.color.oui_settings_background)
+                        val surface = colorResource(ToolkitR.color.oui_floating_nav_surface)
+                        val foreground = colorResource(ToolkitR.color.oui_primary_text_color)
+                        val base = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
+                        MaterialTheme(colorScheme = base.copy(
+                            background = background,
+                            onBackground = foreground,
+                            surface = surface,
+                            onSurface = foreground,
+                        )) {
+                            Surface(Modifier.fillMaxSize(), color = background) {
+                                Box(Modifier.safeDrawingPadding()) {
+                                    SetupOrMain(
+                                        inputMethodEnabled.value,
+                                        inputMethodSelected.value,
+                                        doublePackage.value
+                                    ) {
+                                        SettingsNavigator(navController = navController)
+                                    }
                                 }
                             }
                         }
@@ -336,27 +347,12 @@ class SettingsActivity : ComponentActivity(), DynamicThemeProviderOwner {
     }
 
     fun updateEdgeToEdge() {
-        themeProvider?.let {
-            val color = it.colorScheme.background.toArgb()
-
-            val luminance = sqrt(
-                0.299 * Color.red(color) / 255.0
-                        + 0.587 * Color.green(color) / 255.0
-                        + 0.114 * Color.blue(color) / 255.0
-            )
-
-            if (luminance > 0.5 && color != android.graphics.Color.TRANSPARENT) {
-                enableEdgeToEdge(
-                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-                )
-            } else {
-                enableEdgeToEdge(
-                    SystemBarStyle.dark(Color.TRANSPARENT),
-                    SystemBarStyle.dark(Color.TRANSPARENT)
-                )
-            }
-
+        val nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        val style = if (nightMode == Configuration.UI_MODE_NIGHT_YES) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         }
+        enableEdgeToEdge(style, style)
     }
 }

@@ -52,6 +52,11 @@ val HomeScreenLite = UserSettingsMenu(
     title = R.string.settings_home_title,
     navPath = "home", registerNavPath = false,
     settings = listOf(
+        userSettingNavigationItem(
+            title = R.string.oneui_create_color_theme,
+            style = NavigationItemStyle.Misc,
+            navigateTo = "colorTheme",
+        ),
         userSettingDecorationOnly {
             val context = LocalContext.current
             if(ATLCompat.IsATL) {

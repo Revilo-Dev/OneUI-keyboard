@@ -168,6 +168,8 @@ import kotlin.math.roundToInt
  */
 
 val ActionBarHeight = 40.dp
+private val ToolbarHeight = 42.dp
+val ToolbarVisible = SettingsKey(booleanPreferencesKey("toolbar_visible"), true)
 
 val ActionBarScrollIndexSetting = SettingsKey(
     intPreferencesKey("action_bar_scroll_index"),
@@ -186,7 +188,7 @@ val ActionBarExpanded = SettingsKey(
 
 val OldStyleActionsBar = SettingsKey(
     booleanPreferencesKey("oldActionBar"),
-    false
+    true
 )
 
 
@@ -200,16 +202,16 @@ interface ImportantNotice {
 val suggestionStylePrimary = TextStyle(
     fontFamily = FontFamily.SansSerif,
     fontWeight = FontWeight.Medium,
-    fontSize = 18.sp,
-    lineHeight = 26.sp,
-    letterSpacing = 0.5.sp,
+    fontSize = 17.sp,
+    lineHeight = 22.sp,
+    letterSpacing = 0.sp,
     //textAlign = TextAlign.Center
 )
 
 val suggestionStyleAlternative = TextStyle(
     fontFamily = FontFamily.SansSerif,
     fontWeight = FontWeight.Normal,
-    fontSize = 18.sp,
+    fontSize = 16.sp,
     lineHeight = 26.sp,
     letterSpacing = 0.5.sp,
     //textAlign = TextAlign.Center
@@ -300,33 +302,9 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
 
     val isAutocorrect = forcePrimary || (isPrimary && words.mWillAutoCorrect)
 
-    val color = when(isAutocorrect) {
-        true -> LocalKeyboardScheme.current.onSurface
-        else -> LocalKeyboardScheme.current.onSurfaceVariant
-    }
-
-    val iconToUse = when {
-        wordInfo?.mOriginatesFromTransformerLM == true -> painterResource(id = R.drawable.transformer_suggestion)
-        wordInfo?.mOriginatesFromSwipeModel    == true -> painterResource(id = R.drawable.swipemodel_indicator)
-        else -> null
-    }
-    val textButtonModifier = if(iconToUse != null) {
-        Modifier.drawBehind {
-            with(iconToUse) {
-                val iconSize = iconToUse.intrinsicSize
-                translate(
-                    left = (size.width - iconSize.width) / 2.0f,
-                    top = size.height - iconSize.height * (if(wordInfo?.mOriginatesFromSwipeModel == true) 1.3f else 2.0f)
-                ) {
-                    draw(
-                        iconToUse.intrinsicSize,
-                        colorFilter = ColorFilter.tint(color = color)
-                    )
-                }
-            }
-        }
-    } else {
-        Modifier
+    val scheme = LocalKeyboardScheme.current
+    val color = if (isAutocorrect) scheme.primary else {
+        scheme.extended.advancedThemeOptions.oneUiKeys?.suggestionColor?.let(::Color) ?: scheme.onSurfaceVariant
     }
 
     val compatTypeface = LocalCompatEmojiTypeface.current
@@ -345,7 +323,7 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
     }.copy(color = color).withCustomFont(potentiallyCompatEmojiFont)
 
     Box(
-        modifier = textButtonModifier
+        modifier = Modifier
             .weight(1.0f)
             .fillMaxHeight()
             .combinedClickable(
@@ -374,9 +352,9 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
 @Composable fun RowScope.SuggestionSeparator() {
     Box(
         modifier = Modifier
-            .fillMaxHeight(0.66f)
+            .fillMaxHeight(0.40f)
             .align(CenterVertically)
-            .background(color = LocalKeyboardScheme.current.outline)
+            .background(color = LocalKeyboardScheme.current.outline.copy(alpha = 0.32f))
             .width(1.dp)
     )
 }
@@ -542,13 +520,14 @@ fun RowScope.SuggestionItems(words: SuggestedWords, onClick: (i: Int) -> Unit, o
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LazyItemScope.ActionItem(idx: Int, action: Action, onSelect: (Action) -> Unit, onLongSelect: (Action) -> Unit) {
-    val width = 56.dp
+    val width = 46.dp
 
     val modifier = Modifier
         .width(width)
         .fillMaxHeight()
 
-    val contentCol = LocalKeyboardScheme.current.onBackground
+    val scheme = LocalKeyboardScheme.current
+    val contentCol = scheme.extended.advancedThemeOptions.oneUiKeys?.toolbarColor?.let(::Color) ?: scheme.onBackground
 
     Box(modifier = modifier
         .clip(CircleShape)
@@ -568,7 +547,8 @@ fun LazyItemScope.ActionItem(idx: Int, action: Action, onSelect: (Action) -> Uni
 @Composable
 fun ActionItemSmall(action: Action, onSelect: (Action) -> Unit, onLongSelect: (Action) -> Unit) {
     val bgCol = LocalKeyboardScheme.current.keyboardContainer
-    val fgCol = LocalKeyboardScheme.current.onKeyboardContainer
+    val scheme = LocalKeyboardScheme.current
+    val fgCol = scheme.extended.advancedThemeOptions.oneUiKeys?.toolbarColor?.let(::Color) ?: scheme.onKeyboardContainer
 
     val circleRadius = with(LocalDensity.current) {
         16.dp.toPx()
@@ -831,23 +811,22 @@ fun ActionBar(
 
     val oldActionBar = useDataStore(OldStyleActionsBar)
 
-    val useDoubleHeight = isActionsExpanded && oldActionBar.value == false
+    val toolbarVisible = useDataStore(ToolbarVisible).value
+    val expanded = toolbarVisible && isActionsExpanded
+    val useDoubleHeight = expanded && !oldActionBar.value
+    val sharedRowHeight = if (expanded && oldActionBar.value) ToolbarHeight else ActionBarHeight
+    val toolbarHeight = if (useDoubleHeight) ToolbarHeight else 0.dp
+    val suggestionHeight = if (needToUseExpandableSuggestionUi) 0.dp else sharedRowHeight
 
     Column(Modifier
         .height(
-            ActionBarHeight * (if (useDoubleHeight) 2 else 1).let {
-                if(needToUseExpandableSuggestionUi) {
-                    it - 1
-                } else {
-                    it
-                }
-            }
+            toolbarHeight + suggestionHeight
         )
         .semantics {
             testTag = "ActionBar"
             testTagsAsResourceId = true
         }) {
-        if(isActionsExpanded && !oldActionBar.value) {
+        if(useDoubleHeight) {
             ActionSep()
 
             Surface(
@@ -869,7 +848,7 @@ fun ActionBar(
                 .weight(1.0f), color = actionBarColor()
         ) {
             Row(Modifier.safeKeyboardPadding()) {
-                ExpandActionsButton(isActionsExpanded) {
+                if (toolbarVisible) ExpandActionsButton(expanded) {
                     toggleActionsExpanded()
 
                     keyboardManagerForAction?.performHapticAndAudioFeedback(
@@ -878,7 +857,7 @@ fun ActionBar(
                     )
                 }
 
-                if(oldActionBar.value && isActionsExpanded) {
+                if(oldActionBar.value && expanded) {
                     Box(modifier = Modifier
                         .weight(1.0f)
                         .fillMaxHeight()) {
@@ -922,7 +901,7 @@ fun ActionBar(
                             Spacer(modifier = Modifier.weight(1.0f))
                         }
 
-                        if(inlineSuggestions.isEmpty()) {
+                        if(toolbarVisible && inlineSuggestions.isEmpty()) {
                             PinnedActionItems(onActionActivated, onActionAltActivated)
                         }
                     }
@@ -1220,6 +1199,7 @@ private fun RowScope.InlineCandidates(
     extraSpaceForFirstItem: Boolean,
 ) {
     val view = LocalView.current
+    val toolbarVisible = useDataStore(ToolbarVisible).value
     val expandHeight = with(LocalDensity.current) { 120.dp.toPx().coerceAtMost(keyboardHeight / 2.0f) }
     Box(Modifier.weight(1.0f).fillMaxHeight()) {
         LazyRow(
@@ -1253,7 +1233,7 @@ private fun RowScope.InlineCandidates(
                 val manager = LocalManager.current
                 if(closeActionWindow != null) {
                     CloseActionWindowButton(closeActionWindow)
-                } else {
+                } else if (toolbarVisible) {
                     ExpandActionsButton(isActionsExpanded) {
                         toggleActionsExpanded()
 

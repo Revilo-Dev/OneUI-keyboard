@@ -25,9 +25,12 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.IOException
+import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Date
+import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -66,7 +69,10 @@ object ZipThemes {
 
     fun customThemesDir(context: Context) = File(context.filesDir, "themes").also { it.mkdirs() }
 
-    fun listCustom(context: Context): List<ThemeFileName> = customThemesDir(context).listFiles()?.map { custom(it.nameWithoutExtension) } ?: emptyList()
+    fun listCustom(context: Context): List<ThemeFileName> = customThemesDir(context).listFiles()
+        ?.filter { it.isFile && it.extension == "zip" }
+        ?.map { custom(it.nameWithoutExtension) }
+        ?: emptyList()
     fun listAssets(context: Context): List<ThemeFileName> =
         context.assets.list("themes/")?.filter {
             it != null && it.endsWith(".zip")
@@ -78,50 +84,86 @@ object ZipThemes {
     private const val jsonConfigFileName = "config.json"
     private const val tomlConfigFileName = "theme.txt"
     private const val currentVersion: Byte = 1
+    private val validThemeId = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+
+    private fun customThemeFile(context: Context, name: String): File {
+        require(validThemeId.matches(name))
+        return File(customThemesDir(context), "$name.zip")
+    }
+
+    private fun writeThemeFile(target: File, write: (File) -> Unit) {
+        val temporary = File.createTempFile("theme-", ".tmp", target.parentFile)
+        try {
+            write(temporary)
+            if (!temporary.renameTo(target)) throw IOException("Could not save ${target.name}")
+        } finally {
+            temporary.delete()
+        }
+    }
+
+    fun exportCustomTheme(context: Context, name: String, output: OutputStream) {
+        customThemeFile(context, name).inputStream().use { it.copyTo(output) }
+    }
+
+    fun duplicateCustomTheme(context: Context, name: String): ThemeFileName {
+        val original = customThemeFile(context, name)
+        val copy = custom(UUID.randomUUID().toString())
+        writeThemeFile(customThemeFile(context, copy.name)) { temporary ->
+            ZipFile(original).use { archive ->
+                if (archive.getEntry(tomlConfigFileName) != null) {
+                    original.copyTo(temporary, overwrite = true)
+                } else {
+                    ZipOutputStream(temporary.outputStream().buffered()).use { output ->
+                        val entries = archive.entries()
+                        while (entries.hasMoreElements()) {
+                            val entry = entries.nextElement()
+                            output.putNextEntry(ZipEntry(entry.name))
+                            archive.getInputStream(entry).use { input ->
+                                if (entry.name == jsonConfigFileName) {
+                                    val config = json.decodeFromString<SerializableJsonTheme>(input.bufferedReader().readText())
+                                    output.write(json.encodeToString(config.copy(id = copy.name)).encodeUtf8().toByteArray())
+                                } else {
+                                    input.copyTo(output)
+                                }
+                            }
+                            output.closeEntry()
+                        }
+                    }
+                }
+            }
+        }
+        updateCount.intValue += 1
+        return copy
+    }
     fun save(ctx: ThemeDecodingContext, theme: SerializableJsonTheme, name: ThemeFileName) {
         if(name.location != ThemeLocation.Custom) throw IllegalArgumentException("Can only save custom themes.")
 
-        val dir = customThemesDir(ctx.context)
-        dir.mkdirs()
-
-        val file = File(dir, "${name.name}.zip")
-
-        val zos = ZipOutputStream(BufferedOutputStream(FileOutputStream(file)))
-        zos.setLevel(0)
-
-        val putEntry = { filename: String ->
-            zos.putNextEntry(ZipEntry(filename).apply {
-                //method = ZipEntry.STORED
-            })
-        }
-
-        val putFile = { filename: String ->
-            putEntry(filename)
-            zos.write(ctx.getFileBytes(filename)!!)
-            zos.closeEntry()
-        }
-
-        putEntry(versionFileName)
-        zos.write(ByteBuffer.allocate(9).also {
-            it.order(ByteOrder.LITTLE_ENDIAN)
-            it.put(currentVersion)
-            it.putLong(Date().time)
-        }.array())
-        zos.closeEntry()
-
-        putEntry(jsonConfigFileName)
-        zos.write(json.encodeToString(theme).encodeUtf8().toByteArray())
-        zos.closeEntry()
-
-        theme.thumbnailImage?.let(putFile)
-        theme.backgroundImage?.let(putFile)
-        theme.keysFont?.let(putFile)
-        theme.keyBackgrounds.values.forEach(putFile)
-        theme.keyIcons.values.forEach(putFile)
-
-        zos.close()
+        val file = customThemeFile(ctx.context, name.name)
+        writeThemeFile(file) { temporary -> writeArchive(ctx, theme, temporary) }
         invalidateCache(name)
         updateCount.intValue += 1
+    }
+
+    private fun writeArchive(ctx: ThemeDecodingContext, theme: SerializableJsonTheme, file: File) {
+        ZipOutputStream(BufferedOutputStream(FileOutputStream(file))).use { zip ->
+            zip.setLevel(0)
+            fun putEntry(filename: String, bytes: ByteArray) {
+                zip.putNextEntry(ZipEntry(filename))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            val metadata = ByteBuffer.allocate(9).order(ByteOrder.LITTLE_ENDIAN)
+                .put(currentVersion).putLong(Date().time).array()
+            putEntry(versionFileName, metadata)
+            val id = theme.id ?: UUID.randomUUID().toString()
+            putEntry(jsonConfigFileName, json.encodeToString(theme.copy(id = id)).encodeUtf8().toByteArray())
+
+            val resources = listOfNotNull(theme.thumbnailImage, theme.backgroundImage, theme.keysFont) +
+                theme.keyBackgrounds.values + theme.keyIcons.values
+            resources.distinct().forEach { filename ->
+                putEntry(filename, ctx.getFileBytes(filename) ?: throw IOException("Missing theme file $filename"))
+            }
+        }
     }
 
     data class ThemeMetadata(
@@ -152,11 +194,7 @@ object ZipThemes {
                         isNewer = version > currentVersion
                     )
                 },
-                //jsonConfigFileName to { bytes ->
-                //    val string = bytes.decodeToString()
-                //    val cfg = JsonZipTheme(string)
-                //    config = cfg
-                //},
+                jsonConfigFileName to { bytes -> config = JsonZipTheme(bytes.decodeToString()) },
                 tomlConfigFileName to { bytes ->
                     val string = bytes.decodeToString()
 
@@ -180,7 +218,9 @@ object ZipThemes {
             if(config == null) throw Exception("Config not found")
             if(config?.id == null || (config?.id?.length ?: 0) < 3) throw Exception("ID must be at least 3 characters for a custom theme")
             if(config?.id?.endsWith('_') == true) throw Exception("ID must not end with underscores")
+            if(config?.id?.let(validThemeId::matches) != true) throw Exception("Invalid theme ID")
         } catch(e: Exception) {
+            config = null
             error += "Cause: ${e.message}\n\nStack trace: ${e.stackTrace.map { it.toString() }}"
             e.printStackTrace()
         }
@@ -196,10 +236,9 @@ object ZipThemes {
         }
 
         val id = metadata.config.id!!
-        val file = File(customThemesDir(context), "${id}.zip")
-
-        file.outputStream().use { outputStream ->
-            inputStream.copyTo(outputStream)
+        require(validThemeId.matches(id) && !id.endsWith('_'))
+        writeThemeFile(customThemeFile(context, id)) { temporary ->
+            temporary.outputStream().use { outputStream -> inputStream.copyTo(outputStream) }
         }
 
         invalidateCache(custom(id))

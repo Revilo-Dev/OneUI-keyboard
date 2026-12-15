@@ -66,11 +66,8 @@ fun KeyboardViewCompose(keyboard: Keyboard?, width: Dp, customThemeCtx: Context?
     Box(modifier = Modifier.size(width, height)) {
         key(DynamicThemeProvider.obtainFromContext(ctx)) {
             AndroidView(
-                factory = { context ->
-                    KeyboardView(ctx, null).apply {
-                        setKeyboard(keyboard)
-                    }
-                },
+                factory = { KeyboardView(ctx, null) },
+                update = { if (it.keyboard !== keyboard) it.setKeyboard(keyboard) },
                 modifier = Modifier.scale(scale).size(width, height)
             )
         }
@@ -85,7 +82,7 @@ fun KeyboardLayoutPreview(id: String, width: Dp = 172.dp, locale: Locale? = null
         LayoutManager.getLayout(context, id)
     }
 
-    val loc = remember(id) {
+    val loc = remember(id, locale) {
         locale ?: layout.languages.firstOrNull()?.let {
             Locale.forLanguageTag(it)
         }
@@ -99,9 +96,11 @@ fun KeyboardLayoutPreview(id: String, width: Dp = 172.dp, locale: Locale? = null
 
     val keyboard = remember { mutableStateOf<Keyboard?>(null) }
 
+    val keyAppearance = (DynamicThemeProvider.obtainFromContext(context) as? BasicThemeProvider)
+        ?.colorScheme?.extended?.advancedThemeOptions?.oneUiKeys
     KeyboardViewCompose(keyboard.value, width, customThemeCtx)
 
-    LaunchedEffect(id) {
+    LaunchedEffect(id, loc, shifted, keyAppearance?.horizontalGapDp, keyAppearance?.verticalGapDp) {
         withContext(Dispatchers.Default) {
             val editorInfo = EditorInfo()
 

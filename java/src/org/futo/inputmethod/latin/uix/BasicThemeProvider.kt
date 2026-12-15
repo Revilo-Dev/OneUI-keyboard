@@ -34,10 +34,11 @@ import org.futo.inputmethod.latin.uix.theme.AdvancedThemeMatcher
 import org.futo.inputmethod.latin.uix.theme.KeyBackground
 import org.futo.inputmethod.v2keyboard.Direction
 import org.futo.inputmethod.v2keyboard.KeyVisualStyle
+import kotlin.math.roundToInt
 
 val KeyBordersSetting = SettingsKey(booleanPreferencesKey("keyBorders"), true)
 val HiddenKeysSetting = SettingsKey(booleanPreferencesKey("hiddenKeys1"), false)
-val KeyHintsSetting   = SettingsKey(booleanPreferencesKey("keyHints"), false)
+val KeyHintsSetting   = SettingsKey(booleanPreferencesKey("keyHints"), true)
 
 fun<T> Preferences.get(key: SettingsKey<T>): T {
     return this[key.key] ?: key.default
@@ -209,6 +210,19 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
         return keyStyles[visualStyle]!!
     }
 
+    private val keyColorStyles by lazy(LazyThreadSafetyMode.NONE) {
+        val appearance = colorScheme.extended.advancedThemeOptions.oneUiKeys
+        if (appearance == null || !keyBorders) emptyMap() else appearance.keyColors.mapValues { (_, color) ->
+            makeVisualStyle(
+                color, colorScheme.onKeyboardContainer.toArgb(), colorScheme.keyboardContainerPressed.toArgb(),
+                colorScheme.onKeyboardContainerPressed.toArgb(), appearance.cornerRadiusDp.dp,
+            )
+        }
+    }
+
+    internal fun getIndividualKeyStyle(key: Key): VisualStyleDescriptor? =
+        if (key.visualStyle == KeyVisualStyle.Normal) keyColorStyles[Character.toLowerCase(key.code)] else null
+
     private fun dp(dp: Dp): Float {
         return TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP,
@@ -252,8 +266,8 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
     }
 
     private fun makeVisualStyle(background: Int, foreground: Int, highlight: Int, foregroundPressed: Int, roundedness: Dp): VisualStyleDescriptor {
-        val bg = coloredRoundedRectangle(background, dp(roundedness))
-        val bgPressed = coloredRoundedRectangle(Color(highlight).compositeOver(Color(background)).toArgb(), dp(roundedness))
+        val bg = keycap(background, roundedness)
+        val bgPressed = keycap(Color(highlight).compositeOver(Color(background)).toArgb(), roundedness, pressed = true)
         val fgPressed = Color(foregroundPressed).compositeOver(Color(foreground)).toArgb()
 
         val flickBg = Color(foreground).let {
@@ -273,6 +287,22 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
                 put(null, bgPressed)
             }
         )
+    }
+
+    private fun keycap(color: Int, radius: Dp, pressed: Boolean = false): Drawable {
+        val appearance = colorScheme.extended.advancedThemeOptions.oneUiKeys
+        val fill = coloredRoundedRectangle(color, dp(radius))
+        if (appearance == null || android.graphics.Color.alpha(color) == 0) return fill
+        val stroke = appearance.strokeColor
+        if (stroke != null && appearance.strokeWidthTenths > 0) {
+            val width = dp((appearance.strokeWidthTenths / 10f).dp).roundToInt().coerceAtLeast(1)
+            fill.setStroke(width, stroke)
+        }
+        if (pressed || appearance.shadowPercent == 0) return fill
+        val shadow = Color.Black.copy(alpha = appearance.shadowPercent / 100f)
+        return LayerDrawable(arrayOf(coloredRoundedRectangle(shadow.toArgb(), dp(radius)), fill)).apply {
+            setLayerInset(1, 0, 0, 0, dp(1.dp).roundToInt().coerceAtLeast(1))
+        }
     }
 
     val expertMode: Boolean
@@ -421,7 +451,7 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
         keyboardBackground = coloredRectangle(0x00000000)
 
         val roundness = advanced.keyRoundness
-        val keyCornerRadius = 9.dp * roundness
+        val keyCornerRadius = advanced.oneUiKeys?.cornerRadiusDp?.dp ?: (9.dp * roundness)
 
         val spaceCornerRadius = if(keyBorders) {
             keyCornerRadius
@@ -429,7 +459,7 @@ class BasicThemeProvider(val context: Context, val colorScheme: KeyboardColorSch
             48.dp * roundness
         }
 
-        val actionKeyRadius = 128.dp * roundness
+        val actionKeyRadius = advanced.oneUiKeys?.cornerRadiusDp?.dp ?: (128.dp * roundness)
 
         keyStyles = mapOf(
             KeyVisualStyle.Action to if(expertMode) {

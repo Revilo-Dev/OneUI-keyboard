@@ -1,0 +1,66 @@
+plugins {
+    id 'com.android.library'
+}
+
+def checkout = providers.gradleProperty('oneuiToolkitDir').orElse('../oneui-design-9.0')
+def toolkit = rootProject.file(checkout.get())
+def source = new File(toolkit, 'lib/src/main')
+if (!new File(source, 'java/dev/oneuiproject/oneui/widget/OneUISlider.java').isFile()) {
+    throw new GradleException('Clone Revilo-Dev/OneUI9-Toolkit beside the keyboard or set -PoneuiToolkitDir to its checkout.')
+}
+
+def generated = layout.buildDirectory.dir('generated/toolkit')
+def widgets = ['OneUISlider', 'ActionCardView']
+def colors = [
+    'oui_floating_nav_surface', 'oui_floating_nav_selected', 'oui_floating_nav_secondary',
+    'oui_primary_text_color', 'oui_slider_track_color', 'oui_slider_tick_color',
+    'oui_slider_warning_color', 'oui_slider_warning_area_color', 'oui_functional_red_color',
+] as Set
+
+tasks.register('linkToolkitSources') {
+    inputs.files(widgets.collect { new File(source, "java/dev/oneuiproject/oneui/widget/${it}.java") })
+    inputs.files(['values/attrs.xml', 'values/colors.xml', 'values-night/colors.xml'].collect { new File(source, "res/$it") })
+    inputs.file(new File(toolkit, 'LICENSE'))
+    outputs.dir(generated)
+    doLast {
+        def output = generated.get().asFile
+        project.copy {
+            from new File(source, 'java')
+            widgets.each { include "dev/oneuiproject/oneui/widget/${it}.java" }
+            into new File(output, 'java')
+        }
+        project.copy {
+            from new File(toolkit, 'LICENSE')
+            rename { 'oneui-toolkit.txt' }
+            into new File(output, 'assets/licenses')
+        }
+        ['values', 'values-night'].each { qualifier ->
+            def resources = new XmlParser().parse(new File(source, "res/$qualifier/colors.xml"))
+            resources.children().findAll { !colors.contains(it.@name) }.each { resources.remove(it) }
+            if (qualifier == 'values') {
+                def attributes = new XmlParser().parse(new File(source, 'res/values/attrs.xml'))
+                resources.append(attributes.'declare-styleable'.find { it.@name == 'OneUISlider' })
+            }
+            def file = new File(output, "res/$qualifier/oneui_toolkit.xml")
+            file.parentFile.mkdirs()
+            file.withWriter('UTF-8') { new XmlNodePrinter(new PrintWriter(it)).print(resources) }
+        }
+    }
+}
+
+android {
+    namespace 'dev.oneuiproject.oneui.design'
+    compileSdk 35
+    defaultConfig { minSdk 24 }
+    sourceSets.main {
+        java.srcDir(generated.map { it.dir('java') })
+        res.srcDir(generated.map { it.dir('res') })
+        assets.srcDir(generated.map { it.dir('assets') })
+    }
+}
+
+tasks.named('preBuild').configure { dependsOn 'linkToolkitSources' }
+
+dependencies {
+    compileOnly('androidx.annotation:annotation:1.4.0') { transitive = false }
+}

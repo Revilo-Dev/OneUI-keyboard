@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Rect
 import android.util.Log
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import org.futo.inputmethod.keyboard.KeyConsts
 import org.futo.inputmethod.keyboard.internal.KeyboardLayoutElement
 import org.futo.inputmethod.keyboard.internal.KeyboardParams
@@ -112,8 +113,16 @@ data class LayoutEngine(
     val params: KeyboardParams,
     val layoutParams: LayoutParams
 ) {
-    val horizontalGap = layoutParams.gap
-    val verticalGap = layoutParams.gap * 2
+    private val keyAppearance = (try {
+        DynamicThemeProvider.obtainFromContext(context)
+    } catch (_: IllegalArgumentException) {
+        null
+    } as? org.futo.inputmethod.latin.uix.BasicThemeProvider)?.colorScheme?.extended?.advancedThemeOptions?.oneUiKeys
+    private val spacingAdjustment = layoutParams.gap.value - 4f
+    val horizontalGap = keyAppearance?.let { (it.horizontalGapDp + spacingAdjustment).coerceIn(0f, 8f).dp }
+        ?: layoutParams.gap
+    val verticalGap = keyAppearance?.let { (it.verticalGapDp + spacingAdjustment * 2).coerceIn(0f, 12f).dp }
+        ?: layoutParams.gap * 2
 
     val effectiveRows = keyboard.getEffectiveRows(params.mId.mNumberRowMode)
 

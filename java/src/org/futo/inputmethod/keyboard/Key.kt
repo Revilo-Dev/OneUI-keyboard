@@ -34,6 +34,7 @@ import org.futo.inputmethod.keyboard.internal.MoreKeySpec.LettersOnBaseLayout
 import org.futo.inputmethod.latin.common.Constants
 import org.futo.inputmethod.latin.common.StringUtils
 import org.futo.inputmethod.latin.uix.DynamicThemeProvider
+import org.futo.inputmethod.latin.uix.BasicThemeProvider
 import org.futo.inputmethod.v2keyboard.Direction
 import org.futo.inputmethod.v2keyboard.KeyVisualStyle
 import org.futo.inputmethod.v2keyboard.computeDirectionsFromDeltaPos
@@ -365,7 +366,9 @@ data class Key(
     }
 
     fun selectBackground(provider: DynamicThemeProvider): Drawable? {
-        return provider.getKeyStyleDescriptor(visualStyle).let { style ->
+        val descriptor = (provider as? BasicThemeProvider)?.getIndividualKeyStyle(this)
+            ?: provider.getKeyStyleDescriptor(visualStyle)
+        return descriptor.let { style ->
             when {
                 mPressed && hasFlick -> run {
                     style.backgroundDrawableFlicking?.get(mFlickDirection)

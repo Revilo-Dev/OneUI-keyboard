@@ -1,4 +1,12 @@
-# FUTO Keyboard
+# OneUI Keyboard
+
+OneUI Keyboard is an unofficial, non-commercial modification of FUTO Keyboard inspired by Samsung One UI. The project is independent of Samsung. See [LICENSE.md](LICENSE.md), [NOTICE](NOTICE), and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for attribution and distribution terms.
+
+Clone the keyboard with its submodules and link the [OneUI9 Toolkit](https://github.com/Revilo-Dev/OneUI9-Toolkit) checkout next to it as `oneui-design-9.0`, or pass `-PoneuiToolkitDir=<path>` to Gradle. Install Android SDK 35, NDK 28.2.13676358, JDK 21, and Python 3. Use UTF-8 mode for the locale generator if Python defaults to another encoding. On Windows, run `gradlew.bat assembleStableDebug`.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md), [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md), and [TESTING.md](TESTING.md) for the fork's changes and verification.
+
+## Upstream FUTO Keyboard
 
 The goal is to make a good modern keyboard that stays offline and doesn't spy on you. This keyboard is a fork of [LatinIME, The Android Open-Source Keyboard](https://android.googlesource.com/platform/packages/inputmethods/LatinIME), with significant changes made to it.
 

@@ -208,6 +208,7 @@ data class SerializableJsonTheme(
 
     val keyRoundness: Float = 1.0f,
     val keyBorders: Boolean = true,
+    val oneUiKeys: org.futo.inputmethod.latin.uix.theme.OneUiKeyAppearance? = null,
 
     val keysFont: String? = null,
 
@@ -280,6 +281,7 @@ data class SerializableJsonTheme(
                 advancedThemeOptions = AdvancedThemeOptions(
                     keyRoundness = keyRoundness,
                     keyBorders = keyBorders,
+                    oneUiKeys = oneUiKeys?.bounded(),
                     backgroundShader = keyboardBackgroundShader,
 
                     thumbnailImage = decodeOptionalImage(ctx, thumbnailImage),

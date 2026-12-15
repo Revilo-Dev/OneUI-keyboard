@@ -24,6 +24,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,9 +40,13 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.uix.THEME_KEY
 import org.futo.inputmethod.latin.uix.findActivity
+import org.futo.inputmethod.latin.uix.setSetting
 import org.futo.inputmethod.latin.uix.settings.IMPORT_RESOURCE_FILE_REQUEST
 import org.futo.inputmethod.latin.uix.settings.RotatingChevronIcon
 import org.futo.inputmethod.latin.uix.settings.Route
@@ -51,6 +57,7 @@ import org.futo.inputmethod.latin.uix.theme.Typography
 import org.futo.inputmethod.latin.uix.theme.selector.ThemePicker
 import org.futo.inputmethod.latin.uix.theme.selector.ZipThemePreview
 import org.futo.inputmethod.latin.uix.urlEncode
+import java.io.IOException
 
 
 @Composable
@@ -142,6 +149,24 @@ fun ThemeScreen(navController: NavHostController = rememberNavController()) {
     val (theme, _) = useDataStore(THEME_KEY.key, THEME_KEY.default)
 
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var managedTheme by rememberSaveable { mutableStateOf<String?>(null) }
+    var exportingTheme by rememberSaveable { mutableStateOf<String?>(null) }
+    var fileError by remember { mutableStateOf(false) }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val archive = exportingTheme
+        exportingTheme = null
+        if (archive != null && uri != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val output = context.contentResolver.openOutputStream(uri) ?: throw IOException("Theme export destination is unavailable")
+                    output.use { ZipThemes.exportCustomTheme(context, archive, it) }
+                }
+            } catch (_: IOException) {
+                fileError = true
+            }
+        }
+    }
     val enableKeyboardPreview = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
     var showKeyboard by remember { mutableStateOf(false) }
 
@@ -206,10 +231,47 @@ fun ThemeScreen(navController: NavHostController = rememberNavController()) {
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             ScreenTitle(stringResource(R.string.theme_settings_title), showBack = true, navController)
             ThemePicker({
-                navController.navigate(Route.DeleteTheme(it))
+                managedTheme = it
             }, {
                 navController.navigate("customThemeDialog")
             })
         }
     }
+
+    managedTheme?.let { archive ->
+        AlertDialog(
+            onDismissRequest = { managedTheme = null },
+            title = { Text(stringResource(R.string.oneui_manage_theme)) },
+            text = {
+                Column {
+                    TextButton(onClick = {
+                        managedTheme = null
+                        scope.launch {
+                            try {
+                                val copy = withContext(Dispatchers.IO) { ZipThemes.duplicateCustomTheme(context, archive) }
+                                context.setSetting(THEME_KEY, copy.toSetting())
+                            } catch (_: IOException) {
+                                fileError = true
+                            }
+                        }
+                    }) { Text(stringResource(R.string.oneui_duplicate_theme)) }
+                    TextButton(onClick = {
+                        managedTheme = null
+                        exportingTheme = archive
+                        export.launch("OneUI-theme.zip")
+                    }) { Text(stringResource(R.string.oneui_export_theme)) }
+                    TextButton(onClick = {
+                        managedTheme = null
+                        navController.navigate(Route.DeleteTheme(archive))
+                    }) { Text(stringResource(R.string.theme_settings_custom_theme_delete_confirm)) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { managedTheme = null }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
+    if (fileError) AlertDialog(
+        onDismissRequest = { fileError = false },
+        text = { Text(stringResource(R.string.oneui_theme_file_error)) },
+        confirmButton = { TextButton(onClick = { fileError = false }) { Text(stringResource(android.R.string.ok)) } },
+    )
 }

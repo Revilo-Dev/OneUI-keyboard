@@ -8,10 +8,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import org.futo.inputmethod.latin.R
+import org.futo.inputmethod.latin.uix.ToolbarVisible
 import org.futo.inputmethod.latin.uix.actions.ActionCategory
 import org.futo.inputmethod.latin.uix.actions.ActionsEditor
 import org.futo.inputmethod.latin.uix.actions.ActionsSettings
 import org.futo.inputmethod.latin.uix.actions.AllActionsMap
+import org.futo.inputmethod.latin.uix.actions.DefaultActionSettings
 import org.futo.inputmethod.latin.uix.actions.EmojiAction
 import org.futo.inputmethod.latin.uix.actions.SwitchLanguageAction
 import org.futo.inputmethod.latin.uix.actions.ensureWellFormed
@@ -27,12 +29,14 @@ import org.futo.inputmethod.latin.uix.settings.UserSettingsMenu
 import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
 import org.futo.inputmethod.latin.uix.settings.userSettingDecorationOnly
 import org.futo.inputmethod.latin.uix.settings.userSettingNavigationItem
+import org.futo.inputmethod.latin.uix.settings.userSettingToggleDataStore
 import org.futo.inputmethod.latin.uix.urlEncode
 
 val ActionsScreen = UserSettingsMenu(
     title = R.string.action_settings_title,
     navPath = "actions", registerNavPath = true,
     settings = listOf(
+        userSettingToggleDataStore(title = R.string.oneui_toolbar_visible, setting = ToolbarVisible),
         userSettingDecorationOnly { ScreenTitle(stringResource(R.string.action_settings_quick_options_title)) },
 
         UserSetting(
@@ -155,6 +159,12 @@ val ActionsScreen = UserSettingsMenu(
             subtitle = R.string.action_editor_subtitle,
             style = NavigationItemStyle.Misc,
             navigateTo = "actionEdit"
+        ),
+
+        userSettingNavigationItem(
+            title = R.string.oneui_toolbar_reset,
+            style = NavigationItemStyle.Misc,
+            navigate = { it.context.updateSettingsWithNewActions(DefaultActionSettings) },
         ),
 
         userSettingDecorationOnly {
